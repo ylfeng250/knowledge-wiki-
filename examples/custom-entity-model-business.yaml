@@ -1,0 +1,41 @@
+# 自定义实体模型示例：通用业务 / 组织知识库视角
+# 用法：kwiki build ./docs --entity-model examples/custom-entity-model-business.yaml
+
+entity_model:
+  name: business-ops
+  description: 面向企业制度、业务流程与项目复盘的自定义实体模型
+  language: zh
+  entity_types:
+    - id: organization
+      label: 组织 / 部门
+      color: "#3b82f6"
+      description: 公司、事业部、部门或外部合作机构
+    - id: person
+      label: 关键人物
+      color: "#8b5cf6"
+      description: 项目负责人、审批人或关键干系人
+    - id: policy
+      label: 制度 / 规范
+      color: "#f59e0b"
+      description: 财务、法务、人事、安全等管理制度或 SOP
+    - id: project
+      label: 项目 / 计划
+      color: "#10b981"
+      description: 专项项目、OKR 目标或跨部门计划
+    - id: metric
+      label: 业务指标
+      color: "#ec4899"
+      description: KPI、营收、转化率、预算口径定义
+    - id: risk
+      label: 风险 / 合规项
+      color: "#ef4444"
+      description: 合规风险、审计发现或争议条款
+  focus_areas:
+    - 制度条款生效日期、适用范围与例外审批规则
+    - 不同部门对同一指标统计口径的差异
+    - 历史制度废止与新制度替换关系
+  metrics_focus:
+    - 预算上限、审批金额阈值、周期 SLA
+  custom_rules:
+    - 所有审批金额阈值必须注明币种和适用部门。
+    - 新旧制度冲突时，优先核对生效日期，未明确替代关系的一律标注 CONFLICT。

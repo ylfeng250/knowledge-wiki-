@@ -1,0 +1,24 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+dist/
+build/
+.pytest_cache/
+
+# Node.js
+web/node_modules/
+web/dist/
+
+# Local wiki outputs & env
+.env
+.env.*
+!.env.example
+kwiki.config.yaml
+kwiki.config.yml
+knowledge-wiki/
+.kwiki-state/
+*.log
+.DS_Store

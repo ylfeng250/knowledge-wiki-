@@ -1,0 +1,113 @@
+# Knowledge Wiki 配置文件示例
+# 复制为 kwiki.config.yaml 后按需修改
+
+# 1. 存储配置（支持可插拔 Store Provider）
+store:
+  type: local                  # 默认 local，可扩展 s3 / oss / git 等自定义 provider
+  name: knowledge-wiki         # 未指定目录时默认名称为 knowledge-wiki
+  # path: ./my-product-wiki    # 指定绝对或相对路径；若留空则使用 ./<name>
+  options: {}                  # 透传给自定义 Provider 的额外参数
+
+# 2. 执行器配置
+# 可选值:
+#   - openai      : 使用 OpenAI 兼容 API + 内置并发安全文件工具（默认）
+#   - claude-cli  : 调用本地 `claude -p` 执行
+#   - codex-cli   : 调用本地 `codex exec` 执行
+executor:
+  type: openai
+  # OpenAI 兼容接口参数（也可通过环境变量 OPENAI_API_KEY / OPENAI_BASE_URL / OPENAI_MODEL 设置）
+  api_key_env: OPENAI_API_KEY
+  base_url: ""                 # 例如 https://api.deepseek.com/v1 或留空使用环境变量
+  model: gpt-4o-mini           # 默认读取/抽取模型
+  # 各阶段可单独指定模型（留空则沿用 model）
+  stage_models:
+    extract: ""
+    resolve: ""
+    analyze: ""
+    organize: ""
+    ask: ""
+  max_turns: 40                # 单个 Agent 最大工具调用轮数
+  temperature: 0.1
+  # 本地 CLI 执行器参数（仅 executor.type 为 claude-cli / codex-cli 时生效）
+  cli:
+    claude_bin: claude
+    codex_bin: codex
+    extra_args: []
+    timeout_seconds: 900
+
+# 3. 流水线配置
+pipeline:
+  batch_max_chars: 100000      # 每个 batch 最大字符数
+  concurrency: 4               # extract / analyze 并行度（CLI 模式建议 2~3）
+  resolve_limit: 10            # resolve 阶段最多处理的高价值待解问题数
+  max_retries: 1               # 单个 batch 失败重试次数
+  budget_usd: 0.0              # 预算上限（美元，0 表示不限制；需配置价格表生效）
+  auto_render: true            # build 完成后自动生成可视化 HTML
+  render_output: index.html    # 相对于 wiki 目录的输出文件名
+
+# 4. 实体模型配置（可自由修改，也可用 --entity-model 指向独立 YAML 文件）
+# 默认内置「技术文档 / 技术产品」视角，下方展示自定义写法：
+entity_model:
+  name: tech-product-default
+  description: 技术文档与技术产品视角的默认实体模型
+  language: zh
+  # 实体类型定义：决定 entities/*.md 的 metadata.type、提取规则与图谱配色
+  entity_types:
+    - id: service
+      label: 服务 / 子系统
+      color: "#3b82f6"
+      description: 独立部署的后端服务、微服务、网关、任务引擎或子系统
+    - id: component
+      label: 组件 / 模块
+      color: "#06b6d4"
+      description: SDK、库、前端模块、核心类、中间件或可复用组件
+    - id: api
+      label: 接口 / 端点
+      color: "#8b5cf6"
+      description: REST/gRPC/GraphQL 接口、Webhook、CLI 命令或 SDK 方法契约
+    - id: data_model
+      label: 数据模型 / 存储
+      color: "#10b981"
+      description: 数据库表、Schema、索引、缓存键空间、消息队列 Topic 或存储对象
+    - id: config
+      label: 配置项 / 开关
+      color: "#f59e0b"
+      description: 环境变量、配置文件项、限流配额、Feature Flag 或运行参数
+    - id: concept
+      label: 核心概念 / 协议
+      color: "#ec4899"
+      description: 领域术语、架构模式、认证协议、状态机或算法机制
+    - id: decision
+      label: 架构决策 / RFC
+      color: "#6366f1"
+      description: ADR、设计提案、技术选型结论或关键权衡
+    - id: release
+      label: 版本 / 里程碑
+      color: "#14b8a6"
+      description: 发布版本、重大升级、弃用计划或迁移里程碑
+    - id: error_code
+      label: 错误码 / 故障模式
+      color: "#ef4444"
+      description: 业务错误码、典型故障现象、已知缺陷或排障模式
+    - id: team
+      label: 团队 / 负责人
+      color: "#64748b"
+      description: 研发团队、系统 Owner、值班组或外部协作方
+  # 重点关注的知识维度（用于指导抽取与待解问题排序）
+  focus_areas:
+    - 接口契约与破坏性变更（参数、鉴权、返回值、兼容策略）
+    - 架构依赖与数据流向（上游/下游服务、同步/异步调用、存储归属）
+    - 配置项、默认阈值与限流配额（特别是不同文档口径不一致处）
+    - 版本演进、弃用（deprecated）与迁移路径
+    - 故障模式、已知限制与待确认风险
+  # 指标抽取关注点（用于 metrics/<doc-slug>.md）
+  metrics_focus:
+    - QPS / 吞吐量 / 并发上限
+    - P50 / P95 / P99 延迟与超时时间
+    - SLA / 可用性目标 / RTO / RPO
+    - 限流配额 / 文件大小限制 / Token 或内存配额
+  # 额外领域规则（会原样注入到 _schema.md 和抽取 Prompt 中）
+  custom_rules:
+    - 遇到 API 路径、错误码、配置键名、环境变量名时必须逐字保留原样，不得随意改写或翻译。
+    - 遇到不同文档对同一配置默认值、限流阈值或架构行为描述不一致时，必须保留双方并显式标注 CONFLICT。
+    - 遇到新版本废弃旧配置或旧接口时，保留旧记录并标记 valid_to，同时记录新记录与 valid_from。

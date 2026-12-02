@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>__PAGE_TITLE__</title>
+  <style>
+/*__INLINE_CSS__*/
+  </style>
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-logo" aria-hidden="true">KW</div>
+        <div class="brand-meta">
+          <div class="brand-title">Knowledge Wiki <span id="model-badge" class="badge badge-accent"></span></div>
+          <div id="wiki-subtitle" class="brand-sub"></div>
+        </div>
+      </div>
+
+      <nav class="nav-tabs" role="tablist">
+        <button class="nav-tab active" data-tab="graph">知识图谱</button>
+        <button class="nav-tab" data-tab="conflicts">冲突审查 <span id="tab-conflict-badge" class="pill-count danger hidden">0</span></button>
+        <button class="nav-tab" data-tab="docs">文档与指标</button>
+        <button class="nav-tab" data-tab="timeline">变更时间线</button>
+        <button class="nav-tab" data-tab="issues">问题与体检</button>
+        <button class="nav-tab" data-tab="overview">总览与规范</button>
+      </nav>
+
+      <div class="topbar-actions">
+        <div class="search-box">
+          <input id="global-search" type="search" placeholder="搜索实体、冲突、文档、配置..." autocomplete="off" />
+        </div>
+        <button id="theme-toggle" class="icon-btn" title="切换深色/浅色主题">☾</button>
+      </div>
+    </header>
+
+    <section id="stats-strip" class="stats-strip"></section>
+
+    <main class="main-content">
+      <!-- 1. 知识图谱 -->
+      <section id="panel-graph" class="tab-panel active">
+        <div class="graph-workspace">
+          <aside class="graph-sidebar">
+            <div class="sidebar-section">
+              <div class="sidebar-title">视图模式</div>
+              <div class="segmented" id="graph-mode-group">
+                <button class="seg-btn active" data-mode="entity">实体关系图</button>
+                <button class="seg-btn" data-mode="provenance">文档溯源图</button>
+                <button class="seg-btn" data-mode="conflict">仅冲突子图</button>
+              </div>
+            </div>
+
+            <div class="sidebar-section">
+              <div class="sidebar-title">图谱布局</div>
+              <select id="layout-select" class="select-input">
+                <option value="cose">力导向布局 (COSE)</option>
+                <option value="breadthfirst">层次依赖布局</option>
+                <option value="concentric">核心同心圆布局</option>
+                <option value="circle">环形布局</option>
+              </select>
+              <div class="btn-row">
+                <button id="btn-fit" class="btn-sm">适配画布</button>
+                <button id="btn-reset" class="btn-sm">重置筛选</button>
+              </div>
+            </div>
+
+            <div class="sidebar-section">
+              <label class="checkbox-row">
+                <input type="checkbox" id="toggle-redlinks" checked />
+                <span>显示待建档红链 (Redlinks)</span>
+              </label>
+              <label class="checkbox-row">
+                <input type="checkbox" id="toggle-wikilinks" checked />
+                <span>显示隐式 [[wikilink]] 边</span>
+              </label>
+            </div>
+
+            <div class="sidebar-section grow">
+              <div class="sidebar-title">实体类型筛选</div>
+              <div id="type-filters" class="type-filter-list"></div>
+            </div>
+
+            <div class="sidebar-section legend-box">
+              <div class="sidebar-title">图例说明</div>
+              <div class="legend-item"><span class="dot conflict-ring"></span> 存在内容冲突的节点</div>
+              <div class="legend-item"><span class="dot doc-shape"></span> 源文档节点（溯源视图）</div>
+              <div class="legend-item"><span class="dot redlink-shape"></span> 待建档红链节点</div>
+              <div class="legend-item"><span class="line-solid"></span> 结构化关系 (relations/)</div>
+              <div class="legend-item"><span class="line-dashed"></span> 正文引用 ([[wikilink]])</div>
+            </div>
+          </aside>
+
+          <div class="graph-canvas-wrap">
+            <div id="cy" class="cy-canvas"></div>
+            <div id="graph-empty" class="empty-overlay hidden">当前筛选条件下没有可展示的节点</div>
+            <div class="canvas-hint">滚轮缩放 · 拖拽画布 · 点击节点查看详情与冲突</div>
+          </div>
+
+          <aside id="detail-drawer" class="detail-drawer collapsed">
+            <div class="drawer-header">
+              <div id="drawer-title-area"></div>
+              <button id="drawer-close" class="icon-btn" title="关闭面板">✕</button>
+            </div>
+            <div id="drawer-body" class="drawer-body"></div>
+          </aside>
+        </div>
+      </section>
+
+      <!-- 2. 冲突审查 -->
+      <section id="panel-conflicts" class="tab-panel">
+        <div class="page-container">
+          <div class="section-header">
+            <div>
+              <h2>文档内容冲突审查</h2>
+              <p class="muted">汇总全库中标记为 <code>CONFLICT</code> 的跨文档矛盾以及同指标多口径差异，保留各方出处而不静默覆盖。</p>
+            </div>
+            <div class="filter-pills" id="conflict-kind-filter">
+              <button class="chip active" data-kind="all">全部冲突</button>
+              <button class="chip" data-kind="fact_conflict">事实 / 规则冲突</button>
+              <button class="chip" data-kind="metric_discrepancy">指标口径差异</button>
+            </div>
+          </div>
+          <div id="conflicts-list" class="conflict-grid"></div>
+        </div>
+      </section>
+
+      <!-- 3. 文档与指标 -->
+      <section id="panel-docs" class="tab-panel">
+        <div class="page-container">
+          <div class="section-header">
+            <div>
+              <h2>源文档台账</h2>
+              <p class="muted">每篇源文档抽取出的关联实体数量及涉及冲突数。</p>
+            </div>
+          </div>
+          <div id="documents-grid" class="card-grid"></div>
+
+          <div class="section-header" style="margin-top: 28px;">
+            <div>
+              <h2>量化指标台账 (metrics/)</h2>
+              <p class="muted">自动高亮不同文档中数值或统计口径不一致的指标。</p>
+            </div>
+          </div>
+          <div id="metrics-table-wrap" class="table-card"></div>
+        </div>
+      </section>
+
+      <!-- 4. 变更时间线 -->
+      <section id="panel-timeline" class="tab-panel">
+        <div class="page-container">
+          <div class="section-header">
+            <div>
+              <h2>版本演进与历史取代记录</h2>
+              <p class="muted">追踪标记了 <code>valid_from</code> / <code>valid_to</code> 的事实变更，区分当前生效与已弃用历史值。</p>
+            </div>
+            <div class="filter-pills" id="timeline-filter">
+              <button class="chip active" data-tl="all">全部记录</button>
+              <button class="chip" data-tl="superseded">仅已取代历史值</button>
+              <button class="chip" data-tl="active">仅当前生效</button>
+            </div>
+          </div>
+          <div id="timeline-list" class="timeline-list"></div>
+        </div>
+      </section>
+
+      <!-- 5. 问题与体检 -->
+      <section id="panel-issues" class="tab-panel">
+        <div class="page-container two-col">
+          <div>
+            <div class="section-header">
+              <div>
+                <h2>待解问题 (open_questions/)</h2>
+                <p class="muted">抽取与消解阶段记录的知识缺口。</p>
+              </div>
+            </div>
+            <div id="questions-list" class="stack-list"></div>
+          </div>
+          <div>
+            <div class="section-header">
+              <div>
+                <h2>风险清单与质量体检</h2>
+                <p class="muted">来自 <code>escalations.md</code> 与自动化 <code>kwiki lint</code> 检查。</p>
+              </div>
+            </div>
+            <div id="lint-summary-box" class="card-box"></div>
+            <div id="escalations-box" class="card-box markdown-body" style="margin-top: 16px;"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 6. 总览与规范 -->
+      <section id="panel-overview" class="tab-panel">
+        <div class="page-container">
+          <div class="filter-pills" id="root-doc-tabs" style="margin-bottom: 16px;">
+            <button class="chip active" data-doc="_index.md">_index.md (目录地图)</button>
+            <button class="chip" data-doc="SKILL.md">SKILL.md (Agent 使用手册)</button>
+            <button class="chip" data-doc="_schema.md">_schema.md (实体模型与规范)</button>
+          </div>
+          <div id="root-doc-viewer" class="card-box markdown-body"></div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+/*__WIKI_DATA__*/
+  </script>
+  <script>
+/*__INLINE_JS__*/
+  </script>
+</body>
+</html>
